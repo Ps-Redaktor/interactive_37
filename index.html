@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Match the pair · Tool & Application</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: #f4f6f9;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      min-height: 100vh;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      padding: 0 10px;
+    }
+
+    .match-game {
+      max-width: 900px;
+      width: 100%;
+      padding: 8px 10px 15px;
+    }
+
+    h2 {
+      font-weight: 500;
+      font-size: 1.4rem;
+      letter-spacing: -0.02em;
+      color: #0b1e33;
+      margin-bottom: 4px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .game-description {
+      font-size: 0.9rem;
+      color: #475569;
+      margin-bottom: 10px;
+    }
+
+    .columns-container {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      align-items: stretch;
+    }
+
+    .column {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .card {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 0.9rem;
+      line-height: 1.3;
+      font-weight: 450;
+      color: #0f172a;
+      box-shadow: 0 4px 10px -4px rgba(0, 0, 0, 0.06), 0 0 0 1px rgba(0, 0, 0, 0.02);
+      border: 1.5px solid transparent;
+      transition: all 0.2s;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      word-break: break-word;
+      display: flex;
+      align-items: center;
+      min-height: 75px;
+      position: relative;
+    }
+
+    .card.left-selected {
+      border-color: #3b82f6 !important;
+      background: #eff6ff;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+    }
+
+    .card.paired {
+      border-color: #2563eb !important;
+      background: #f8faff;
+    }
+
+    .card.correct-pair {
+      border-color: #10b981 !important;
+      background: #ecfdf5;
+    }
+
+    .card.wrong-pair {
+      border-color: #ef4444 !important;
+      background: #fef2f2;
+    }
+
+    .card.animating {
+      transition: transform 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+      z-index: 10;
+    }
+
+    .action-bar {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 12px;
+      min-height: 36px;
+    }
+
+    .btn {
+      background: #0b1e33;
+      border: none;
+      padding: 8px 24px;
+      border-radius: 40px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #ffffff;
+      cursor: pointer;
+      transition: all 0.2s;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(5px);
+    }
+
+    .btn.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    .btn:hover {
+      background: #1e293b;
+    }
+
+    @media (max-width: 600px) {
+      .card { min-height: 85px; font-size: 0.85rem; }
+    }
+
+    @media (max-width: 450px) {
+      .columns-container { flex-direction: column; gap: 10px; }
+      .card { height: auto; min-height: 60px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="match-game">
+  <h2 id="gameTitle">Match the pair</h2>
+  <div class="game-description">Match the task with the most suitable tool</div>
+
+  <div class="columns-container">
+    <div class="column" id="leftColumn"></div>
+    <div class="column" id="rightColumn"></div>
+  </div>
+
+  <div class="action-bar">
+    <button class="btn" id="checkButton">Check</button>
+  </div>
+</div>
+
+<script>
+  (function() {
+    const PAIRS = [
+      { id: 0, left: 'Fast processing of a wide and even heel surface', right: 'SMART-disc' },
+      { id: 1, left: 'Treating a small localized callus on the bend of the pinky toe', right: 'Sanding cap' },
+      { id: 2, left: 'Creating a mirror polish on the skin with molecular oil', right: 'SMART-disc' },
+      { id: 3, left: 'Client wants to maintain smooth skin at home independently', right: 'Manual file' }
+    ];
+
+    const leftCol = document.getElementById('leftColumn');
+    const rightCol = document.getElementById('rightColumn');
+    const checkBtn = document.getElementById('checkButton');
+    const title = document.getElementById('gameTitle');
+
+    let selectedLeftCard = null;
+    let isChecking = false;
+
+    function shuffle(array) {
+      return array.sort(() => Math.random() - 0.5);
+    }
+
+    function initGame() {
+      leftCol.innerHTML = '';
+      rightCol.innerHTML = '';
+      selectedLeftCard = null;
+      isChecking = false;
+      checkBtn.classList.remove('visible');
+      checkBtn.textContent = 'Check';
+      title.textContent = "Match the pair";
+
+      PAIRS.forEach(pair => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.textContent = pair.left;
+        card.dataset.id = pair.id;
+        card.addEventListener('click', () => onLeftClick(card));
+        leftCol.appendChild(card);
+      });
+
+      const shuffledRight = shuffle([...PAIRS]);
+      shuffledRight.forEach(pair => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.textContent = pair.right;
+        card.dataset.correctId = pair.id;
+        card.addEventListener('click', () => onRightClick(card));
+        rightCol.appendChild(card);
+      });
+    }
+
+    function onLeftClick(card) {
+      if (isChecking) resetStatus();
+      document.querySelectorAll('#leftColumn .card').forEach(c => c.classList.remove('left-selected'));
+      if (selectedLeftCard === card) {
+        selectedLeftCard = null;
+      } else {
+        selectedLeftCard = card;
+        card.classList.add('left-selected');
+      }
+    }
+
+    async function onRightClick(clickedRightCard) {
+      if (!selectedLeftCard || isChecking) return;
+      const leftCards = Array.from(leftCol.children);
+      const rightCards = Array.from(rightCol.children);
+      const targetIdx = leftCards.indexOf(selectedLeftCard);
+      const currentRightAtPos = rightCards[targetIdx];
+
+      if (clickedRightCard !== currentRightAtPos) {
+        await swapCards(clickedRightCard, currentRightAtPos);
+      }
+
+      selectedLeftCard.classList.remove('left-selected');
+      selectedLeftCard.classList.add('paired');
+      const newRightCards = Array.from(rightCol.children);
+      newRightCards[targetIdx].classList.add('paired');
+      selectedLeftCard = null;
+      checkPairsComplete();
+    }
+
+    function swapCards(card1, card2) {
+      const rect1 = card1.getBoundingClientRect();
+      const rect2 = card2.getBoundingClientRect();
+      card1.classList.add('animating');
+      card2.classList.add('animating');
+      const dy1 = rect2.top - rect1.top;
+      const dy2 = rect1.top - rect2.top;
+
+      return new Promise(resolve => {
+        card1.style.transform = `translateY(${dy1}px)`;
+        card2.style.transform = `translateY(${dy2}px)`;
+        card1.addEventListener('transitionend', () => {
+          card1.classList.remove('animating');
+          card2.classList.remove('animating');
+          card1.style.transform = '';
+          card2.style.transform = '';
+          const next2 = card2.nextSibling;
+          const parent = card2.parentNode;
+          if (next2 === card1) parent.insertBefore(card1, card2);
+          else { card1.after(card2); parent.insertBefore(card1, next2); }
+          resolve();
+        }, { once: true });
+      });
+    }
+
+    function checkPairsComplete() {
+      const pairedCount = document.querySelectorAll('#leftColumn .card.paired').length;
+      if (pairedCount === PAIRS.length) checkBtn.classList.add('visible');
+    }
+
+    function resetStatus() {
+      isChecking = false;
+      checkBtn.textContent = 'Check';
+      document.querySelectorAll('.card').forEach(c => {
+        c.classList.remove('correct-pair', 'wrong-pair', 'paired', 'left-selected');
+      });
+      checkBtn.classList.remove('visible');
+    }
+
+    checkBtn.addEventListener('click', () => {
+      if (checkBtn.textContent === 'Try again') { initGame(); return; }
+      isChecking = true;
+      const leftCards = Array.from(leftCol.children);
+      const rightCards = Array.from(rightCol.children);
+      let allCorrect = true;
+
+      leftCards.forEach((lCard, idx) => {
+        const rCard = rightCards[idx];
+        const isMatch = lCard.dataset.id === rCard.dataset.correctId;
+        lCard.classList.remove('paired');
+        rCard.classList.remove('paired');
+        if (isMatch) {
+          lCard.classList.add('correct-pair');
+          rCard.classList.add('correct-pair');
+        } else {
+          lCard.classList.add('wrong-pair');
+          rCard.classList.add('wrong-pair');
+          allCorrect = false;
+        }
+      });
+
+      if (allCorrect) {
+        checkBtn.classList.remove('visible');
+        title.textContent = "Well done! 🎉";
+      } else {
+        checkBtn.textContent = 'Try again';
+      }
+    });
+
+    title.addEventListener('dblclick', initGame);
+    initGame();
+  })();
+</script>
+</body>
+</html>
